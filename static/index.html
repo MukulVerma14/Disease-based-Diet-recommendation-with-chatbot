@@ -1,0 +1,647 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Diet Recommendation System</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { 
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; 
+        margin: 0; padding: 2rem; background: #f8fafc; 
+      }
+      .container { max-width: 1200px; margin: 0 auto; }
+      .card { 
+        background: white; border: 1px solid #e2e8f0; border-radius: 12px; 
+        padding: 2rem; margin-bottom: 2rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      }
+      .step { display: none; }
+      .step.active { display: block; }
+      .step-indicator { 
+        display: flex; justify-content: center; margin-bottom: 2rem; 
+        background: white; padding: 1rem; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      }
+      .step-item { 
+        padding: 0.5rem 1rem; margin: 0 0.5rem; border-radius: 20px; 
+        background: #e2e8f0; color: #64748b; font-weight: 500;
+      }
+      .step-item.active { background: #3b82f6; color: white; }
+      .step-item.completed { background: #10b981; color: white; }
+      
+      h1 { text-align: center; color: #1e293b; margin-bottom: 2rem; }
+      h3 { color: #374151; margin-bottom: 1rem; }
+      
+      .form-group { margin-bottom: 1rem; }
+      label { display: block; margin-bottom: 0.5rem; font-weight: 500; color: #374151; }
+      input, select, textarea { 
+        width: 100%; padding: 0.75rem; border: 1px solid #d1d5db; 
+        border-radius: 6px; font-size: 1rem; transition: border-color 0.2s;
+      }
+      input:focus, select:focus, textarea:focus { 
+        outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+      }
+      
+      .btn { 
+        background: #3b82f6; color: white; border: none; padding: 0.75rem 1.5rem; 
+        border-radius: 6px; font-size: 1rem; font-weight: 500; cursor: pointer;
+        transition: background-color 0.2s; margin-right: 0.5rem;
+      }
+      .btn:hover { background: #2563eb; }
+      .btn-secondary { background: #6b7280; }
+      .btn-secondary:hover { background: #4b5563; }
+      .btn-success { background: #10b981; }
+      .btn-success:hover { background: #059669; }
+      
+      .meal-grid { 
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); 
+        gap: 1rem; margin-top: 1rem;
+      }
+      .meal-card { 
+        border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem; 
+        background: white; transition: transform 0.2s, box-shadow 0.2s;
+      }
+      .meal-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+      .meal-name { font-weight: 600; color: #1e293b; margin-bottom: 0.5rem; }
+      .meal-nutrition { font-size: 0.875rem; color: #64748b; }
+      .nutrition-item { display: inline-block; margin-right: 1rem; margin-bottom: 0.25rem; }
+      
+      .health-metrics { 
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); 
+        gap: 1rem; margin-top: 1rem;
+      }
+      
+      .alert { 
+        padding: 1rem; border-radius: 6px; margin-bottom: 1rem; 
+        background: #fef3c7; border: 1px solid #f59e0b; color: #92400e;
+      }
+      .alert-success { background: #d1fae5; border-color: #10b981; color: #065f46; }
+      .alert-error { background: #fee2e2; border-color: #ef4444; color: #991b1b; }
+      
+      .loading { text-align: center; padding: 2rem; color: #64748b; }
+      .hidden { display: none; }
+
+      /* Toasts */
+      .toast-container { position: fixed; right: 20px; top: 20px; z-index: 1100; display: flex; flex-direction: column; gap: 10px; }
+      .toast { background: #111827; color: #fff; padding: 10px 14px; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,0.25); opacity: 0.95; transition: opacity 0.2s ease; }
+      .toast.success { background: #065f46; }
+      .toast.error { background: #7f1d1d; }
+
+      /* Chat UI */
+      .chat-fab {
+        position: fixed; right: 20px; bottom: 20px; z-index: 1000;
+        background: #3b82f6; color: #fff; width: 56px; height: 56px;
+        border-radius: 50%; border: none; cursor: pointer; font-size: 24px;
+        box-shadow: 0 6px 16px rgba(0,0,0,0.2);
+      }
+      .chat-panel {
+        position: fixed; right: 20px; bottom: 90px; width: 420px; max-height: 70vh;
+        background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.18); display: none; flex-direction: column;
+        overflow: hidden; z-index: 1000;
+      }
+      .chat-header { padding: 14px 18px; background: #3b82f6; color: #fff; font-weight: 600; font-size: 16px; }
+      .chat-messages { padding: 14px; overflow-y: auto; flex: 1; background: #f8fafc; line-height: 1.5; }
+      .chat-input { display: flex; gap: 8px; padding: 12px; border-top: 1px solid #e5e7eb; background: #fff; }
+      .chat-input input { flex: 1; }
+      .msg { margin-bottom: 10px; }
+      .msg-user { background: #dbeafe; color: #1e3a8a; padding: 10px 12px; border-radius: 12px; display: inline-block; max-width: 95%; }
+      .msg-bot { background: #e5e7eb; color: #111827; padding: 10px 12px; border-radius: 12px; display: inline-block; max-width: 95%; }
+      .msg p { margin: 0 0 8px 0; }
+      .msg ul { margin: 0 0 8px 20px; }
+      .typing { color: #6b7280; font-style: italic; }
+      
+      @media (max-width: 768px) {
+        body { padding: 1rem; }
+        .meal-grid { grid-template-columns: 1fr; }
+        .health-metrics { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>🍽️ Diet Recommendation System</h1>
+      
+      <!-- Step Indicator -->
+      <div class="step-indicator">
+        <div class="step-item active" id="step1-indicator">1. Register</div>
+        <div class="step-item" id="step2-indicator">2. Health Input</div>
+        <div class="step-item" id="step3-indicator">3. Recommendations</div>
+        <div class="step-item" id="step4-indicator">4. Meal Selection</div>
+        
+      </div>
+
+      <!-- Step 1: User Registration -->
+      <div class="step active" id="step1">
+        <div class="card">
+          <h3>👤 Create Your Profile</h3>
+          <div class="form-group">
+            <label for="name">Full Name *</label>
+            <input type="text" id="name" placeholder="Enter your full name" required />
+          </div>
+          <div class="form-group">
+            <label for="email">Email (Optional)</label>
+            <input type="email" id="email" placeholder="your.email@example.com" />
+          </div>
+          <div class="form-group">
+            <label for="disease">Health Condition *</label>
+            <select id="disease" required>
+              <option value="">Select your condition</option>
+              <option value="diabetes">Diabetes</option>
+              <option value="hypertension">Hypertension</option>
+              <option value="anemia">Anemia</option>
+              <option value="obesity">Obesity</option>
+              <option value="cholesterol">High Cholesterol</option>
+              <option value="general">General Health</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="goal">Dietary Goal (Optional)</label>
+            <textarea id="goal" placeholder="e.g., Lose weight, gain muscle, maintain health..." rows="3"></textarea>
+          </div>
+          <button class="btn" onclick="registerUser()">Create Profile</button>
+          <div id="userResult"></div>
+        </div>
+      </div>
+
+      <!-- Step 2: Health Metrics Input -->
+      <div class="step" id="step2">
+        <div class="card">
+          <h3>📊 Health Metrics</h3>
+          <div class="alert">
+            <strong>Important:</strong> Please provide your current health metrics for personalized recommendations.
+          </div>
+          <div class="health-metrics" id="healthMetrics">
+            <!-- Dynamic health inputs based on disease -->
+          </div>
+          <div class="form-group">
+            <label for="notes">Additional Notes (Optional)</label>
+            <textarea id="notes" placeholder="Any additional health information or preferences..." rows="3"></textarea>
+          </div>
+          <button class="btn btn-secondary" onclick="goToStep(1)">← Back</button>
+          <button class="btn" onclick="submitHealthReport()">Submit Health Data</button>
+          <div id="healthResult"></div>
+        </div>
+      </div>
+
+      <!-- Step 3: Recommendations -->
+      <div class="step" id="step3">
+        <div class="card">
+          <h3>🍽️ Personalized Meal Recommendations</h3>
+          <div class="alert alert-success">
+            <strong>Great!</strong> Based on your health condition and metrics, here are your personalized recommendations.
+          </div>
+          <div class="form-group">
+            <label for="mealCount">Number of Recommendations</label>
+            <select id="mealCount" onchange="loadRecommendations()">
+              <option value="10">10 meals</option>
+              <option value="20">20 meals</option>
+              <option value="50">50 meals</option>
+            </select>
+          </div>
+          <button class="btn btn-secondary" onclick="goToStep(2)">← Back</button>
+          <button class="btn" onclick="loadRecommendations()">🔄 Refresh Recommendations</button>
+          <div id="recommendationsLoading" class="loading hidden">Loading recommendations...</div>
+          <div id="recommendations" class="meal-grid"></div>
+          <div id="selectedBar" class="hidden" style="margin-top: 1rem; display: flex; justify-content: space-between; align-items: center;">
+            <div id="selectedCount" style="color:#374151; font-weight:600;">0 selected</div>
+            <div>
+              <button class="btn btn-secondary" onclick="goToStep(4)">Review Selection</button>
+              <button class="btn btn-success" onclick="openAssistantWithContext()">Open Assistant</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 4: Meal Selection -->
+      <div class="step" id="step4">
+        <div class="card">
+          <h3>✅ Selected Meals</h3>
+          <div class="alert alert-success">
+            <strong>Perfect!</strong> You've selected your meals. Continue to the assistant to track and chat.
+          </div>
+          <div id="selectedMeals" class="meal-grid"></div>
+          <button class="btn btn-secondary" onclick="goToStep(3)">← Back to Recommendations</button>
+          <button class="btn btn-success" onclick="openAssistantWithContext()">Continue to Assistant</button>
+        </div>
+      </div>
+
+      
+    </div>
+
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Floating Chat UI -->
+    <button class="chat-fab" id="chatFab">💬</button>
+    <div class="chat-panel" id="chatPanel">
+      <div class="chat-header">Diet Assistant</div>
+      <div class="chat-messages" id="chatMessages"></div>
+      <div class="chat-input">
+        <input id="chatText" type="text" placeholder="Ask about your diet..." />
+        <button class="btn" id="chatSend">Send</button>
+      </div>
+    </div>
+
+    <script>
+      const base = location.origin;
+      let currentUser = null;
+      let selectedMeals = [];
+      let chatOpen = false;
+      let nextPromptTimer = null;
+      let typingEl = null;
+      let typingElInline = null;
+      let profileState = { name: '', email: '', disease: '', goal: '' };
+      let latestMetrics = {};
+
+      // Step navigation
+      function goToStep(step) {
+        document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('.step-item').forEach(s => s.classList.remove('active'));
+        
+        document.getElementById(`step${step}`).classList.add('active');
+        document.getElementById(`step${step}-indicator`).classList.add('active');
+        
+        // Mark previous steps as completed
+        for (let i = 1; i < step; i++) {
+          document.getElementById(`step${i}-indicator`).classList.add('completed');
+        }
+      }
+
+      // Register user
+      async function registerUser() {
+        const payload = {
+          name: document.getElementById('name').value,
+          email: document.getElementById('email').value || null,
+          disease: document.getElementById('disease').value,
+          goal: document.getElementById('goal').value || null,
+        };
+
+        if (!payload.name || !payload.disease) {
+          showAlert('userResult', 'Please fill in all required fields.', 'error');
+          return;
+        }
+
+        try {
+          const res = await fetch(base + '/api/users/', { 
+            method: 'POST', 
+            headers: { 'Content-Type': 'application/json' }, 
+            body: JSON.stringify(payload) 
+          });
+          const data = await res.json();
+          currentUser = data;
+          profileState = { name: payload.name, email: payload.email, disease: payload.disease, goal: payload.goal };
+          showAlert('userResult', `✅ Profile created successfully! User ID: ${data.id}`, 'success');
+          setTimeout(() => goToStep(2), 1500);
+        } catch (error) {
+          showAlert('userResult', '❌ Error creating profile. Please try again.', 'error');
+        }
+      }
+
+      // Generate health metrics inputs based on disease
+      function generateHealthInputs() {
+        const disease = document.getElementById('disease').value;
+        const container = document.getElementById('healthMetrics');
+        container.innerHTML = '';
+
+        const metrics = {
+          diabetes: [
+            { name: 'blood_sugar', label: 'Blood Sugar (mg/dL)', placeholder: 'e.g., 120' }
+          ],
+          hypertension: [
+            { name: 'systolic_bp', label: 'Systolic BP (mmHg)', placeholder: 'e.g., 120' },
+            { name: 'diastolic_bp', label: 'Diastolic BP (mmHg)', placeholder: 'e.g., 80' }
+          ],
+          anemia: [
+            { name: 'weight', label: 'Weight (kg)', placeholder: 'e.g., 70' }
+          ],
+          obesity: [
+            { name: 'weight', label: 'Weight (kg)', placeholder: 'e.g., 80' }
+          ],
+          cholesterol: [
+            { name: 'cholesterol_level', label: 'Cholesterol Level (mg/dL)', placeholder: 'e.g., 200' }
+          ],
+          general: [
+            { name: 'weight', label: 'Weight (kg)', placeholder: 'e.g., 70' }
+          ]
+        };
+
+        const diseaseMetrics = metrics[disease] || metrics.general;
+        
+        diseaseMetrics.forEach(metric => {
+          const div = document.createElement('div');
+          div.className = 'form-group';
+          div.innerHTML = `
+            <label for="${metric.name}">${metric.label}</label>
+            <input type="number" id="${metric.name}" placeholder="${metric.placeholder}" step="0.1" />
+          `;
+          container.appendChild(div);
+        });
+      }
+
+      // Submit health report
+      async function submitHealthReport() {
+        if (!currentUser) {
+          showAlert('healthResult', '❌ Please create a profile first.', 'error');
+          return;
+        }
+
+        const payload = {
+          user_id: currentUser.id,
+          notes: document.getElementById('notes').value || null
+        };
+
+        // Collect health metrics
+        const healthInputs = document.querySelectorAll('#healthMetrics input');
+        let providedCount = 0;
+        healthInputs.forEach(input => {
+          if (input.value !== '' && !isNaN(Number(input.value))) {
+            payload[input.id] = parseFloat(input.value);
+            providedCount += 1;
+          }
+        });
+
+        if (providedCount === 0) {
+          showAlert('healthResult', '❌ Please enter at least one health metric before continuing.', 'error');
+          return;
+        }
+
+        try {
+          const res = await fetch(base + '/api/reports/', { 
+            method: 'POST', 
+            headers: { 'Content-Type': 'application/json' }, 
+            body: JSON.stringify(payload) 
+          });
+          const data = await res.json();
+          latestMetrics = { ...payload };
+          showAlert('healthResult', '✅ Health data submitted successfully!', 'success');
+          setTimeout(() => goToStep(3), 1500);
+        } catch (error) {
+          showAlert('healthResult', '❌ Error submitting health data. Please try again.', 'error');
+        }
+      }
+
+      // Load recommendations
+      async function loadRecommendations() {
+        if (!currentUser) {
+          showAlert('recommendations', '❌ Please create a profile first.', 'error');
+          return;
+        }
+
+        const mealCount = document.getElementById('mealCount').value;
+        document.getElementById('recommendationsLoading').classList.remove('hidden');
+        document.getElementById('recommendations').innerHTML = '';
+
+        try {
+          const res = await fetch(`${base}/api/recommendations/next/${currentUser.id}?limit=${mealCount}`);
+          const meals = await res.json();
+          
+          document.getElementById('recommendationsLoading').classList.add('hidden');
+          displayMeals(meals, 'recommendations', true);
+        } catch (error) {
+          document.getElementById('recommendationsLoading').classList.add('hidden');
+          showAlert('recommendations', '❌ Error loading recommendations. Please try again.', 'error');
+        }
+      }
+
+      // Display meals
+      function displayMeals(meals, containerId, showSelectButton = false) {
+        const container = document.getElementById(containerId);
+        container.innerHTML = '';
+
+        meals.forEach(meal => {
+          const mealCard = document.createElement('div');
+          mealCard.className = 'meal-card';
+          const safeName = String(meal.name).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+          mealCard.innerHTML = `
+            <div class="meal-name">${safeName}</div>
+            <div class="meal-nutrition">
+              <div class="nutrition-item">🔥 ${meal.calories || 'N/A'} cal</div>
+              <div class="nutrition-item">🍯 ${meal.sugar || 'N/A'}g sugar</div>
+              <div class="nutrition-item">🧂 ${meal.sodium || 'N/A'}mg sodium</div>
+              <div class="nutrition-item">🥩 ${meal.protein || 'N/A'}g protein</div>
+              <div class="nutrition-item">🥑 ${meal.fat || 'N/A'}g fat</div>
+              <div class="nutrition-item">🌾 ${meal.carbs || 'N/A'}g carbs</div>
+              <div class="nutrition-item">🌿 ${meal.fiber || 'N/A'}g fiber</div>
+              <div class="nutrition-item">💔 ${meal.cholesterol || 'N/A'}mg cholesterol</div>
+            </div>
+            ${showSelectButton ? `<button class=\"btn\" data-meal-id=\"${meal.id}\" data-meal-name=\"${safeName}\" style=\"margin-top: 1rem; width: 100%;\">Select Meal</button>` : ''}
+          `;
+          container.appendChild(mealCard);
+          if (showSelectButton) {
+            const btn = mealCard.querySelector('button');
+            if (btn) {
+              btn.addEventListener('click', (e) => {
+                const id = parseInt(e.currentTarget.getAttribute('data-meal-id'));
+                const nm = e.currentTarget.getAttribute('data-meal-name');
+                selectMeal(id, nm);
+              });
+            }
+          }
+        });
+      }
+
+      // Select meal
+      function selectMeal(mealId, mealName) {
+        if (!selectedMeals.find(m => m.id === mealId)) {
+          selectedMeals.push({ id: mealId, name: mealName });
+          showAlert('recommendations', `✅ Added "${mealName}" to your selection!`, 'success');
+          // Update selected bar
+          const bar = document.getElementById('selectedBar');
+          const cnt = document.getElementById('selectedCount');
+          if (bar && cnt) {
+            bar.classList.remove('hidden');
+            cnt.textContent = `${selectedMeals.length} selected`;
+          }
+          // Auto-redirect to review step on first selection
+          if (selectedMeals.length === 1) {
+            setTimeout(() => goToStep(4), 400);
+          }
+        } else {
+          showAlert('recommendations', `⚠️ "${mealName}" is already selected.`, 'error');
+        }
+      }
+
+      // Complete selection
+      function completeSelection() {
+        if (selectedMeals.length === 0) {
+          showAlert('selectedMeals', '❌ Please select at least one meal.', 'error');
+          showToast('Please select at least one meal.', 'error');
+          return;
+        }
+        displayMeals(selectedMeals, 'selectedMeals', false);
+        setTimeout(() => goToStep(4), 0);
+        showToast('Selection saved. You can track your meals now.', 'success');
+      }
+
+      function openAssistantWithContext() {
+        if (selectedMeals.length === 0) {
+          showToast('Select at least one meal first.', 'error');
+          return;
+        }
+        chatOpen = true; chatPanel.style.display = 'flex';
+        const mealNames = selectedMeals.map(m => m.name).join(', ');
+        appendBot(`Let's focus on your selected meals: ${mealNames}. Did you eat one of these? If not, tell me what you had.`);
+      }
+
+      // Show alert
+      function showAlert(containerId, message, type = 'info') {
+        const container = document.getElementById(containerId);
+        const alertClass = type === 'error' ? 'alert-error' : type === 'success' ? 'alert-success' : 'alert';
+        container.innerHTML = `<div class="${alertClass}">${message}</div>`;
+        setTimeout(() => container.innerHTML = '', 5000);
+      }
+
+      function showToast(message, kind = 'info', timeoutMs = 3000) {
+        const cont = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        el.className = `toast ${kind === 'success' ? 'success' : kind === 'error' ? 'error' : ''}`;
+        el.textContent = message;
+        cont.appendChild(el);
+        setTimeout(() => { el.style.opacity = '0'; setTimeout(() => cont.removeChild(el), 300); }, timeoutMs);
+      }
+
+      // Initialize
+      document.getElementById('disease').addEventListener('change', generateHealthInputs);
+
+      // Chat UI wiring
+      const chatFab = document.getElementById('chatFab');
+      const chatPanel = document.getElementById('chatPanel');
+      const chatMessages = document.getElementById('chatMessages');
+      const chatText = document.getElementById('chatText');
+      const chatSend = document.getElementById('chatSend');
+      const chatHistory = [];
+      // Inline (step 5)
+      const chatMessagesInline = document.getElementById('chatMessagesInline');
+      const chatTextInline = document.getElementById('chatTextInline');
+      const chatSendInline = document.getElementById('chatSendInline');
+
+      chatFab.addEventListener('click', () => {
+        chatOpen = !chatOpen;
+        chatPanel.style.display = chatOpen ? 'flex' : 'none';
+        if (chatOpen && chatMessages.childElementCount === 0) {
+          appendBot('Hi! I can help personalize your meals. Tell me your readings or ask anything.');
+        }
+      });
+
+      chatSend.addEventListener('click', sendChat);
+      chatText.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
+      if (chatSendInline) chatSendInline.addEventListener('click', sendChatInline);
+      if (chatTextInline) chatTextInline.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChatInline(); });
+
+      function appendUser(text) {
+        const d = document.createElement('div'); d.className = 'msg';
+        d.innerHTML = `<div class="msg-user">${escapeHtml(text)}</div>`; chatMessages.appendChild(d);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+        chatHistory.push({ role: 'user', text });
+      }
+      function appendUserInline(text) {
+        const d = document.createElement('div'); d.className = 'msg';
+        d.innerHTML = `<div class=\"msg-user\">${escapeHtml(text)}</div>`; chatMessagesInline.appendChild(d);
+        chatMessagesInline.scrollTop = chatMessagesInline.scrollHeight;
+        chatHistory.push({ role: 'user', text });
+      }
+      function renderPlainFromMarkdown(md) {
+        // Strip basic markdown symbols and convert dashes/asterisks to simple bullets
+        let t = String(md || '');
+        t = t.replace(/```[\s\S]*?```/g, '');
+        t = t.replace(/^#+\s*/gm, '');
+        t = t.replace(/\*\*(.*?)\*\*/g, '$1');
+        t = t.replace(/\*(.*?)\*/g, '$1');
+        t = t.replace(/`([^`]+)`/g, '$1');
+        return t.trim();
+      }
+
+      function appendBot(text) {
+        const d = document.createElement('div'); d.className = 'msg';
+        const cleaned = renderPlainFromMarkdown(text);
+        // Convert simple lines into paragraphs for readability
+        const paragraphs = cleaned.split(/\n+/).map(line => `<p>${escapeHtml(line)}</p>`).join('');
+        d.innerHTML = `<div class="msg-bot">${paragraphs}</div>`; chatMessages.appendChild(d);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+        chatHistory.push({ role: 'model', text: cleaned });
+      }
+      function appendBotInline(text) {
+        const d = document.createElement('div'); d.className = 'msg';
+        const cleaned = renderPlainFromMarkdown(text);
+        const paragraphs = cleaned.split(/\n+/).map(line => `<p>${escapeHtml(line)}</p>`).join('');
+        d.innerHTML = `<div class=\"msg-bot\">${paragraphs}</div>`; chatMessagesInline.appendChild(d);
+        chatMessagesInline.scrollTop = chatMessagesInline.scrollHeight;
+        chatHistory.push({ role: 'model', text: cleaned });
+      }
+      function escapeHtml(s){ return s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+      async function sendChat() {
+        const text = chatText.value.trim();
+        if (!text) return;
+        if (!currentUser) {
+          appendBot('Please create your profile first.');
+          return;
+        }
+        appendUser(text); chatText.value = '';
+        // typing indicator
+        typingEl = document.createElement('div'); typingEl.className = 'msg typing'; typingEl.textContent = 'Assistant is typing...'; chatMessages.appendChild(typingEl);
+        try {
+          const res = await fetch(base + '/api/assistant/chat', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: currentUser.id, message: text, history: chatHistory, selected_meal_ids: selectedMeals.map(m => m.id), metrics: latestMetrics, profile: profileState })
+          });
+          const data = await res.json();
+          if (typingEl) { chatMessages.removeChild(typingEl); typingEl = null; }
+          appendBot(data.reply || 'I am here to help.');
+        } catch (e) {
+          if (typingEl) { chatMessages.removeChild(typingEl); typingEl = null; }
+          appendBot('Sorry, I could not reach the assistant right now.');
+          showToast('Network error talking to assistant', 'error');
+        }
+      }
+
+      // Timely prompts via notifications/toasts and optional Web Notifications API
+      async function scheduleNextPrompt() {
+        if (!currentUser) return;
+        try {
+          const res = await fetch(base + '/api/assistant/next-interval/' + currentUser.id);
+          const data = await res.json();
+          const minutes = (data && data.minutes) ? data.minutes : 60;
+          if (nextPromptTimer) clearTimeout(nextPromptTimer);
+          nextPromptTimer = setTimeout(showMealPrompt, minutes * 60 * 1000);
+        } catch (e) {
+          // fallback 1 hour
+          if (nextPromptTimer) clearTimeout(nextPromptTimer);
+          nextPromptTimer = setTimeout(showMealPrompt, 60 * 60 * 1000);
+        }
+      }
+
+      async function showMealPrompt() {
+        // In-app toast
+        showAlert('selectedMeals', '⏰ Did you eat your planned meal? Reply in chat.', 'info');
+        showToast('Did you eat your planned meal?', 'info');
+        // Browser notification if permitted
+        if ('Notification' in window) {
+          if (Notification.permission === 'granted') {
+            new Notification('Diet Assistant', { body: 'Did you eat your planned meal? Tap to answer.' });
+          } else if (Notification.permission !== 'denied') {
+            Notification.requestPermission();
+          }
+        }
+        // Ask backend for follow-up questions
+        try {
+          const res = await fetch(base + '/api/assistant/ask', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: currentUser.id })
+          });
+          const data = await res.json();
+          if (data && Array.isArray(data.questions)) {
+            data.questions.forEach(q => appendBot(q));
+          }
+        } catch {}
+        // Reschedule next
+        scheduleNextPrompt();
+      }
+
+      // Hook schedule after user creation and health submit
+      const _origRegisterUser = registerUser;
+      registerUser = async function() { await _origRegisterUser(); scheduleNextPrompt(); }
+      const _origSubmitHealthReport = submitHealthReport;
+      submitHealthReport = async function() { await _origSubmitHealthReport(); scheduleNextPrompt(); }
+    </script>
+  </body>
+</html>
